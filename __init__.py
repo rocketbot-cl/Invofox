@@ -41,7 +41,7 @@ invofox_libs_path = os.path.join(invofox_directory_path, "libs")
 if invofox_libs_path not in sys.path:
     sys.path.append(invofox_libs_path)
 
-from invofoxlib import invofox_auth #pylint: disable=import-error, wrong-import-position, no-name-in-module
+from invofoxlib import invofox_auth, DEFAULT_CONNECT_TIMEOUT, DEFAULT_TIMEOUT #pylint: disable=import-error, wrong-import-position, no-name-in-module
 
 
 global mod_invofox  #pylint: disable=invalid-name,global-at-module-level
@@ -66,24 +66,41 @@ try:
 except KeyError:
     pass
 
+def to_seconds(timeout_value, default):
+    timeout = default
+    if timeout_value not in (None, ""):
+        try:
+            timeout = float(timeout_value)
+        except ValueError:
+            raise Exception("The timeout must be a number in seconds")
+        if timeout <= 0:
+            raise Exception("The Timeout must be greater than 0")
+
+    return timeout
+
 try:
     if module == "config":
         api = GetParams("api_key")
         result = GetParams("result")
-
+        timeout = GetParams("timeout") or ""
 
         try:
+            timeout = to_seconds(timeout, DEFAULT_CONNECT_TIMEOUT)
             mod_invofox[session] = {
                 "apikey": api
             }
-            invofox = invofox_auth(mod_invofox[session]["apikey"])
+            invofox = invofox_auth(mod_invofox[session]["apikey"], timeout)
             SetVar(result, invofox.valid)
             if not invofox.valid:
                 raise Exception("Invalid API Key")
 
         except Exception as e:
             PrintException()
-            SetVar(result, invofox.valid)
+            try:
+                res = invofox.valid
+            except:
+                res = False
+            SetVar(result, res)
             raise e
 
     if module == "upload_documents":
@@ -95,7 +112,9 @@ try:
         close_batch = GetParams("close_batch")
         additional_data = GetParams("additional_data")
         result = GetParams("result")
-
+        timeout = to_seconds(GetParams("timeout") or "", DEFAULT_TIMEOUT)
+        
+        
         upload = invofox.upload_documents(
             path_file=path_file,
             path_folder=path_folder,
@@ -103,7 +122,8 @@ try:
             id_company=id_company,
             id_load_batch=id_load_batch,
             close_batch=close_batch,
-            additional_data=additional_data
+            additional_data=additional_data,
+            timeout=timeout
         )
         SetVar(result, upload)
 
@@ -114,6 +134,7 @@ try:
         public_state = GetParams("public_state")
         id_company = GetParams("id_company")
         result = GetParams("result")
+        timeout = to_seconds(GetParams("timeout") or "", DEFAULT_TIMEOUT)
 
 
         documents = invofox.get_documents(
@@ -121,7 +142,8 @@ try:
             limit=limit,
             type_document=type_document,
             public_state=public_state,
-            id_company=id_company
+            id_company=id_company,
+            timeout=timeout
         )
 
         SetVar(result, documents)
@@ -130,13 +152,15 @@ try:
         id_document = GetParams("id_document")
         values = GetParams("values")
         result = GetParams("result")
+        timeout = to_seconds(GetParams("timeout") or "", DEFAULT_TIMEOUT)
 
         if values:
             values = values.replace(" ", "").split(",")
 
         document = invofox.read_document(
             id_document=id_document,
-            values=values
+            values=values,
+            timeout=timeout
         )
 
         SetVar(result, document)
@@ -146,11 +170,13 @@ try:
         tax_id = GetParams("tax_id")
         name = GetParams("name")
         result = GetParams("result")
+        timeout = to_seconds(GetParams("timeout") or "", DEFAULT_TIMEOUT)
 
         company = invofox.create_company(
             country_code=country_code,
             tax_id=tax_id,
-            name=name
+            name=name,
+            timeout=timeout
         )
 
         SetVar(result, company)
@@ -159,10 +185,12 @@ try:
         skip = GetParams("skip")
         limit = GetParams("limit")
         result = GetParams("result")
+        timeout = to_seconds(GetParams("timeout") or "", DEFAULT_TIMEOUT)
 
         companies = invofox.get_companies(
             skip=skip,
-            limit=limit
+            limit=limit,
+            timeout=timeout
         )
 
         SetVar(result, companies)
