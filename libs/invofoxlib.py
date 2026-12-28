@@ -5,17 +5,33 @@
 import os
 import requests
 
+DEFAULT_CONNECT_TIMEOUT = 30.0   # seconds to establish the connection
+DEFAULT_TIMEOUT = 60.0          # seconds to wait for GET responses
+
+POST = "POST"
+GET = "GET"
+
+def request(method, url, timeout, **kwargs):
+    try:
+        return requests.request(method, url, timeout=timeout, **kwargs)
+    except requests.exceptions.ConnectTimeout:
+        raise Exception(f"Could not connect to Invofox within {timeout} seconds.")
+    except requests.exceptions.ReadTimeout:
+        raise Exception(f"Invofox did not respond within {timeout} seconds.")
+    except requests.exceptions.ConnectionError as e:
+        raise Exception(f"Connection error with Invofox: {e}")
+
 class invofox_auth: #pylint: disable=invalid-name
     '''
         Clase Invofox
     '''
-    def __init__(self, api_key):
+    def __init__(self, api_key, timeout=DEFAULT_CONNECT_TIMEOUT):
         self.api_key = api_key
         self.url = "https://prod.kinequo.com/backends/midas/"
         self.valid = None
-        self.getValid()
+        self.getValid(timeout=timeout)
 
-    def getValid(self):
+    def getValid(self, timeout=DEFAULT_CONNECT_TIMEOUT):
         '''
             Metodo para validar la API Key
         '''
@@ -24,7 +40,7 @@ class invofox_auth: #pylint: disable=invalid-name
             headers = {
                 "x-api-key": self.api_key
             }
-            r = requests.get(url, headers=headers, timeout=30)
+            r = request(method=GET, url=url, timeout=timeout, headers=headers)
 
             if r.status_code == 200:
                 self.valid = True
@@ -43,7 +59,8 @@ class invofox_auth: #pylint: disable=invalid-name
                          id_company=None,
                          id_load_batch=None,
                          close_batch=None,
-                         additional_data=None):
+                         additional_data=None,
+                         timeout=DEFAULT_TIMEOUT):
         '''
             Metodo para subir documentos
         '''
@@ -103,9 +120,9 @@ class invofox_auth: #pylint: disable=invalid-name
                 payload["clientData"] = additional_data
 
             if files != []:
-                r = requests.post(url, headers=headers, files=files, data=payload, timeout=60)
+                r = request(method=POST, url=url, headers=headers, files=files, data=payload, timeout=timeout)
             else:
-                r = requests.post(url, headers=headers, data=payload, timeout=60)
+                r = request(method=POST, url=url, headers=headers, data=payload, timeout=timeout)
 
             j = r.json()
 
@@ -119,7 +136,8 @@ class invofox_auth: #pylint: disable=invalid-name
                       limit=None,
                       type_document=None,
                       public_state=None,
-                      id_company=None
+                      id_company=None,
+                      timeout=DEFAULT_TIMEOUT
                       ):
         '''
             Metodo para obtener documentos
@@ -147,9 +165,9 @@ class invofox_auth: #pylint: disable=invalid-name
                 payload["company"] = id_company
 
             if payload:
-                r = requests.get(url, headers=headers, params=payload, timeout=60)
+                r = request(method=GET, url=url, timeout=timeout, headers=headers, params=payload)
             else:
-                r = requests.get(url, headers=headers, timeout=60)
+                r = request(method=GET, url=url, timeout=timeout, headers=headers)
 
 
             j = r.json()
@@ -166,7 +184,8 @@ class invofox_auth: #pylint: disable=invalid-name
 
     def read_document(self,
                       id_document,
-                      values=None
+                      values=None,
+                      timeout=DEFAULT_TIMEOUT
                       ):
         '''
             Metodo para leer un documento
@@ -179,7 +198,7 @@ class invofox_auth: #pylint: disable=invalid-name
                 "x-api-key": self.api_key,
             }
 
-            r = requests.get(url, headers=headers, timeout=60)
+            r = request(method=GET, url=url, timeout=timeout, headers=headers)
 
             j = r.json()
 
@@ -199,7 +218,8 @@ class invofox_auth: #pylint: disable=invalid-name
     def create_company(self,
                        country_code=None,
                        tax_id=None,
-                       name=None):
+                       name=None,
+                       timeout=DEFAULT_TIMEOUT):
         '''
             Metodo para crear una empresa
         '''
@@ -217,7 +237,7 @@ class invofox_auth: #pylint: disable=invalid-name
                 "name": name
             }
 
-            r = requests.post(url, headers=headers, data=data, timeout=60)
+            r = request(method=POST, url=url, headers=headers, data=data, timeout=timeout)
 
             j = r.json()
 
@@ -228,7 +248,8 @@ class invofox_auth: #pylint: disable=invalid-name
 
     def get_companies(self,
                       skip=0,
-                      limit=50
+                      limit=50,
+                      timeout=DEFAULT_TIMEOUT
     ):
         '''
             Metodo para obtener empresas
@@ -246,7 +267,7 @@ class invofox_auth: #pylint: disable=invalid-name
                 "limit": limit
             }
 
-            r = requests.get(url, headers=headers, params=payload, timeout=60)
+            r = request(method=GET, url=url, timeout=timeout, headers=headers, params=payload)
 
             j = r.json()['result']
 
